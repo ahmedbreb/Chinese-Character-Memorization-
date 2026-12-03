@@ -177,7 +177,7 @@
             <div id="char-display"></div>
             
             <div id="example-display">
-                <div id="ex-cn" style="font-size: 1.2rem; margin-bottom: 5px; font-weight:bold; color:white;"></div>
+                <div id="ex-cn" style="font-size: 1.3rem; margin-bottom: 8px; font-weight:bold; letter-spacing: 2px;"></div>
                 <div id="ex-py" style="color:var(--primary); margin-bottom: 5px; font-style: italic;"></div>
                 <div id="ex-en" style="opacity:0.8; font-size: 0.9rem;"></div>
             </div>
@@ -231,6 +231,64 @@
         document.getElementById('practice-screen').classList.remove('active');
     }
 
+    function getToneColor(syllable) {
+        if (!syllable) return '#b0b0b0';
+        if (/[āēīōūǖ]/.test(syllable)) return '#4da6ff'; // 1st tone: Blue
+        if (/[áéíóúǘ]/.test(syllable)) return '#2e8b57'; // 2nd tone: Green
+        if (/[ǎěǐǒǔǚ]/.test(syllable)) return '#ff9e42'; // 3rd tone: Orange
+        if (/[àèìòùǜ]/.test(syllable)) return '#cf6679'; // 4th tone: Red
+        return '#b0b0b0'; // Light / neutral tone: Silver
+    }
+
+    // Breaks pinyin strings (with or without spaces/quotes) into syllables
+    function splitPinyinSyllables(pyText) {
+        const cleaned = pyText
+            .replace(/[“”"'‘’.,!?;:()\[\]{}…—–\-+]/g, ' ')
+            .trim();
+        if (!cleaned) return [];
+
+        const rawChunks = cleaned.split(/\s+/);
+        const syllables = [];
+
+        // Match individual pinyin syllables inside unspaced compounds (e.g., měitiān -> měi, tiān)
+        const syllablePattern = /(?:zh|ch|sh|[bpmfdtnlgkhjqxrzcsyw])?(?:[āēīōūǖáéíóúǘǎěǐǒǔǚàèìòùǜaeiouüv])+(?:n(?:g)?|r)?/gi;
+
+        for (const chunk of rawChunks) {
+            const found = chunk.match(syllablePattern);
+            if (found && found.length > 0) {
+                for (const s of found) syllables.push(s);
+            } else {
+                syllables.push(chunk);
+            }
+        }
+        return syllables;
+    }
+
+    function renderColorizedExample(cnText, pyText) {
+        const cnContainer = document.getElementById('ex-cn');
+        cnContainer.innerHTML = "";
+
+        const syllables = splitPinyinSyllables(pyText);
+        let sylIdx = 0;
+
+        for (const char of cnText) {
+            const span = document.createElement('span');
+            span.innerText = char;
+
+            if (/[\u4e00-\u9fff\u3400-\u4dbf]/.test(char)) {
+                if (sylIdx < syllables.length) {
+                    span.style.color = getToneColor(syllables[sylIdx]);
+                    sylIdx++;
+                } else {
+                    span.style.color = '#b0b0b0';
+                }
+            } else {
+                span.style.color = 'inherit';
+            }
+            cnContainer.appendChild(span);
+        }
+    }
+
     function nextWord() {
         let pool = (phase === 1) ? words.filter(w => w.count < 5) : words.filter(w => w.count < 10);
         if (pool.length === 0) {
@@ -245,9 +303,10 @@
         document.getElementById('char-display').innerText = "";
         document.getElementById('pinyin-display').innerText = currentWord.pinyin;
         document.getElementById('meaning-display').innerText = currentWord.meaning;
-        document.getElementById('ex-cn').innerText = currentWord.exCn;
         document.getElementById('ex-py').innerText = currentWord.exPy;
         document.getElementById('ex-en').innerText = currentWord.exEn;
+        
+        renderColorizedExample(currentWord.exCn, currentWord.exPy);
         
         document.getElementById('grading-bar').classList.remove('active-grading');
         document.getElementById('example-display').style.display = 'none';
